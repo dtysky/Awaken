@@ -1,19 +1,16 @@
-/**
- * @File   : Menu.tsx
- * @Author : dtysky (dtysky@outlook.com)
- * @Link   : dtysky.moe
- * @Date   : 2022/9/16 23:08:40
- */
 import * as React from 'react';
-import {ButtonGroup, FormGroup, FormItem, Icon, IconButton, Modal, Slider} from 'hana-ui';
-
-import css from '../styles/reader.module.scss';
+import {Icon, IconButton, Sheet} from '../ui';
+import webdav from '../webdav';
 import {INoteMarkStatus} from './common';
 import {defaultThemes, IReadSettings} from '../../interfaces';
+import css from '../styles/reader.module.scss';
 
 interface IMenuProps {
   readSettings: IReadSettings;
   bookmarkStatus?: INoteMarkStatus;
+  visible?: boolean;
+  title?: string;
+  progress?: React.ReactNode;
   onReturn(): void;
   onUpdateSettings(settings: IReadSettings): void;
   onSync(): void;
@@ -23,168 +20,57 @@ interface IMenuProps {
 }
 
 export function Menu(props: IMenuProps) {
-  const [theme, setTheme] = React.useState<number>(0);
-  const [fontSize, setFontSize] = React.useState<number>(1);
-  const [letterSpace, setLetterSpace] = React.useState<number>(0.2);
-  const [lineSpace, setLineSpace] = React.useState<number>(0);
-  const [showSettings, setShowSettings] = React.useState<boolean>(false);
-
-  return (
-    <>
-      <ButtonGroup className={css.menu}>
-        <IconButton
-          className={css.menuItem}
-          type={'backward'}
-          color={props.readSettings?.color}
-          onClick={props.onReturn}
-        />
-        <IconButton
-          className={css.menuItem}
-          type={'gear'}
-          color={props.readSettings?.color}
-          onClick={() => {
-            setTheme(props.readSettings.theme);
-            setFontSize(props.readSettings.fontSize);
-            setLetterSpace(props.readSettings.letterSpace || 0);
-            setLineSpace(props.readSettings.lineSpace);
-            setShowSettings(true);
-          }}
-        />
-        <IconButton
-          className={css.menuItem}
-          type={'deploy'}
-          color={props.readSettings?.color}
-          onClick={props.onSync}
-        />
-        <IconButton
-          className={css.menuItem}
-          type={'list'}
-          color={props.readSettings?.color}
-          onClick={props.onIndexes}
-        />
-        <IconButton
-          className={css.menuItem}
-          type={'log'}
-          color={props.readSettings?.color}
-          onClick={props.onNotes}
-        />
-        <IconButton
-          className={css.menuItem}
-          onClick={props.onBookmark}
-          type={'paint'}
-          iconStyle={{color: props.bookmarkStatus?.exist ? props.readSettings?.highlight : props.readSettings?.color}}
-          disabled={!props.bookmarkStatus}
-        />
-      </ButtonGroup>
-
-      <Modal
-        show={showSettings}
-        closeOnClickBg={false}
-        confirm={() => {
-          props.onUpdateSettings({
-            font: '',
-            theme, fontSize, letterSpace, lineSpace,
-            ...defaultThemes[theme]
-          });
-          setShowSettings(false);
-        }}
-        cancel={() => {
-          setTheme(props.readSettings.theme);
-          setFontSize(props.readSettings.fontSize);
-          setLineSpace(props.readSettings.lineSpace);
-          setShowSettings(false);
-        }}
-        showClose={false}
-      >
-        <div
-          style={{
-            textAlign: 'center',
-            padding: '1rem',
-            margin: '1rem 0',
-            background: defaultThemes[theme].background,
-            color: defaultThemes[theme].color,
-            fontSize: `${fontSize}rem`,
-            lineHeight: `${fontSize + lineSpace}rem`,
-            letterSpacing: `${letterSpace}rem`,
-            border: '1px solid #6c9'
-          }}
-        >
-          <p>作为演员的时候，<br />我们<span style={{background: defaultThemes[theme].highlight}}>不可忘却愤怒</span>。</p>
-          <p>作为观众的时候，<br />我们<span style={{background: defaultThemes[theme].highlight}}>不可忘却叹息</span>。</p>
-        </div> 
-
-        <FormGroup
-          labelPosition='top'
-          label="基础排版"
-          elementStyle={{flexFlow: 'column'}}
-        >
-          <FormItem label="文字大小" status='normal'>
-            <Slider
-              size='small'
-              style={{marginTop: '8px'}}
-              showValue={false}
-              icon={<Icon type='clover' color='#6c9' />}
-              value={fontSize * 10}
-              min={5}
-              max={40}
-              onChange={val => setFontSize(val / 10)}
-            />
-          </FormItem>
-          <FormItem label="字间距" status='normal'>
-            <Slider
-              size='small'
-              style={{marginTop: '8px'}}
-              showValue={false}
-              icon={<Icon type='clover' color='#6c9' />}
-              value={letterSpace * 10}
-              min={0}
-              max={10}
-              onChange={val => setLetterSpace(val / 10)}
-            />
-          </FormItem>
-          <FormItem label="行间距" status='normal'>
-            <Slider
-              size='small'
-              style={{marginTop: '8px'}}
-              showValue={false}
-              icon={<Icon type='clover' color='#6c9' />}
-              value={lineSpace * 10}
-              min={0}
-              max={20}
-              onChange={val => setLineSpace(val / 10)}
-            />
-          </FormItem>
-        </FormGroup>
-
-        <FormGroup
-          labelPosition='top'
-          label="主题"
-          className={css.menuThemes}
-          elementStyle={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between'
-          }}
-        >
-          {
-            defaultThemes.map((t, i) => (
-              <div
-                key={t.name}
-                className={css.menuThemeItem}
-                style={{
-                  background: t.background,
-                  color: t.color,
-                  textDecorationColor: t.highlight,
-                  borderColor: i === theme ? '#6c9' : '#ccc',
-                }}
-                onClick={() => setTheme(i)}
-              >
-                {t.name}
-              </div>
-            ))
-          }
-        </FormGroup>
-      </Modal>
-    </>
-  )
+  const [draft, setDraft] = React.useState<IReadSettings>();
+  const [moreThemes, setMoreThemes] = React.useState(false);
+  const [syncState, setSyncState] = React.useState(webdav.syncState);
+  React.useEffect(() => webdav.subscribe(setSyncState), []);
+  const change = (patch: Partial<IReadSettings>) => setDraft(value => ({...value, ...patch}));
+  const chooseTheme = (theme: number) => change({theme, ...defaultThemes[theme]});
+  const themeLabel = (index: number) => ({0: '护眼', 3: '夜间', 4: '白纸'}[index] || defaultThemes[index].name);
+  return <>
+    {props.visible && <>
+      <header className={css.readerTop}>
+        <IconButton icon='back' label='返回书库' onClick={props.onReturn} />
+        <span title={props.title}>{props.title}</span>
+        <IconButton icon='bookmark' label={props.bookmarkStatus?.exist ? '取消书签' : '添加书签'}
+          aria-pressed={!!props.bookmarkStatus?.exist} disabled={!props.bookmarkStatus}
+          className={props.bookmarkStatus?.exist ? css.bookmarked : ''} onClick={props.onBookmark} />
+      </header>
+      <div className={css.readerControls}>
+        {props.progress}
+        <nav className={css.readerToolbar} aria-label='阅读工具'>
+          <button type='button' onClick={props.onIndexes}><Icon name='list' /><span>目录</span></button>
+          <button type='button' onClick={props.onNotes}><Icon name='note' /><span>笔记</span></button>
+          <button type='button' onClick={() => {setDraft({...props.readSettings}); setMoreThemes(false);}}><Icon name='type' /><span>排版</span></button>
+          <button type='button' onClick={props.onSync} disabled={syncState.phase === 'syncing'}
+            className={syncState.phase === 'error' ? css.syncFailed : css.syncTool}
+            title={syncState.error || (syncState.phase === 'pending' ? '本机修改待同步' : '同步当前书籍的笔记与进度')}>
+            <Icon name={syncState.phase === 'error' ? 'alert' : 'cloud'} />
+            <span>{syncState.phase === 'syncing' ? '同步中' : syncState.phase === 'error' ? '重试同步' : '同步'}</span>
+            {syncState.phase === 'pending' && <i aria-label='待同步' />}
+          </button>
+        </nav>
+      </div>
+    </>}
+    {draft && <Sheet title='阅读排版' onClose={() => setDraft(undefined)}
+      actions={<button type='button' className={css.textAction} onClick={() => {props.onUpdateSettings(draft); setDraft(undefined);}}>完成</button>}>
+      <div className={css.typePreview} style={{background: draft.background, color: draft.color,
+        fontSize: `${draft.fontSize * 16}px`, lineHeight: `${(draft.fontSize + draft.lineSpace) * 16}px`, letterSpacing: `${draft.letterSpace * 16}px`}}>读到喜欢的句子，就停一会儿。</div>
+      <div className={css.settingRow}><span>字号</span><div className={css.fontSize}>
+        <button type='button' aria-label='减小字号' disabled={draft.fontSize <= .75} onClick={() => change({fontSize: Math.max(.75, draft.fontSize - 1 / 16)})}>A−</button>
+        <output>{Math.round(draft.fontSize * 16)}</output>
+        <button type='button' aria-label='增大字号' disabled={draft.fontSize >= 2.5} onClick={() => change({fontSize: Math.min(2.5, draft.fontSize + 1 / 16)})}>A+</button>
+      </div></div>
+      <label className={css.settingRow}><span>行距</span><input aria-label='行距' type='range' min='0' max='2' step='.05' value={draft.lineSpace} onChange={e => change({lineSpace: Number(e.target.value)})} /></label>
+      <label className={css.settingRow}><span>字距</span><input aria-label='字距' type='range' min='0' max='1' step='.025' value={draft.letterSpace || 0} onChange={e => change({letterSpace: Number(e.target.value)})} /></label>
+      <div className={css.themeOptions} aria-label='阅读主题'>
+        {(moreThemes ? defaultThemes.map((_, index) => index) : Array.from(new Set([4, 0, 3, ...([4, 0, 3].includes(draft.theme) ? [] : [draft.theme])]))).map(index =>
+          <button type='button' key={index} aria-pressed={draft.theme === index} onClick={() => chooseTheme(index)}>
+            <span style={{background: defaultThemes[index].background, color: defaultThemes[index].color}}>{draft.theme === index && <Icon name='check' size={18} />}</span>
+            {themeLabel(index)}
+          </button>)}
+      </div>
+      <button type='button' className={css.moreThemes} onClick={() => setMoreThemes(value => !value)}>{moreThemes ? '收起主题' : '更多主题'}</button>
+    </Sheet>}
+  </>;
 }

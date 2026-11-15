@@ -16,9 +16,9 @@ html, body, #container {
   outline: 0;
 
   .hana-modal-main {
-    min-width: 340px !important;
+    min-width: 0 !important;
     max-width: 520px;
-    width: 80%;
+    width: min(90%, 520px);
     user-select: none;
     -webkit-touch-callout: none;
   }
@@ -30,6 +30,14 @@ html, body, #container {
 
 body {
   user-select: none;
-  touch-action: none;
+  touch-action: manipulation;
   -webkit-touch-callout: none;
 }
+
+html { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans CJK SC', sans-serif; color: #303a32; }
+body { overflow: hidden; }
+button, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid #5e8b65; outline-offset: 2px; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+.hana-modal-main { border-radius: 14px; box-sizing: border-box; max-height: 90%; overflow-y: auto; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

@@ -3,25 +3,38 @@ plugins {
     id 'kotlin-android'
 }
 
+def appPackage = new groovy.json.JsonSlurper().parse(rootProject.file('../../package.json'))
+def versionParts = appPackage.version.tokenize('.').collect { it.toInteger() }
+def signingProperties = new Properties()
+def signingPropertiesFile = rootProject.file('keystore.properties')
+if (signingPropertiesFile.exists()) {
+    signingPropertiesFile.withInputStream { signingProperties.load(it) }
+}
+
 android {
+    namespace 'com.dtysky.Awaken'
     signingConfigs {
-        release {
-            storeFile file('H:\\SpriaHeaven\\adkeys\\awaken.jks')
-            storePassword '114514114514'
-            keyAlias 'release'
-            keyPassword '114514114514'
+        if (signingPropertiesFile.exists()) {
+            release {
+                storeFile rootProject.file(signingProperties['storeFile'])
+                storePassword signingProperties['storePassword']
+                keyAlias signingProperties['keyAlias']
+                keyPassword signingProperties['keyPassword']
+            }
         }
     }
-    compileSdkVersion 30
-    buildToolsVersion "30.0.3"
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+    buildFeatures {
+        buildConfig true
+    }
 
     defaultConfig {
         applicationId "com.dtysky.Awaken"
         minSdkVersion 26
-        //noinspection ExpiredTargetSdkVersion
-        targetSdkVersion 30
-        versionCode 2
-        versionName "1.0.1"
+        targetSdk 36
+        versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+        versionName appPackage.version
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -35,6 +48,9 @@ android {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingPropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     compileOptions {
@@ -47,9 +63,10 @@ android {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
-    implementation 'androidx.core:core-ktx:1.6.0'
-    implementation 'androidx.appcompat:appcompat:1.2.0'
+    implementation 'androidx.core:core-ktx:1.16.0'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation 'com.google.android.material:material:1.2.1'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'com.squareup.okhttp3:okhttp:5.0.0-alpha.10'

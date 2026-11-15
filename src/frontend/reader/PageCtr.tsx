@@ -1,14 +1,6 @@
-/**
- * @File   : PageCtr.tsx
- * @Author : dtysky (dtysky@outlook.com)
- * @Link   : dtysky.moe
- * @Date   : 2022/9/27 23:50:18
- */
 import * as React from 'react';
-import {Icon, Slider} from 'hana-ui';
-
+import {IconButton} from '../ui';
 import css from '../styles/reader.module.scss';
-import {TBookType} from '../../interfaces/protocols';
 
 interface IPageCtrProps {
   color: string;
@@ -19,46 +11,29 @@ interface IPageCtrProps {
   onPre(): void;
   onNext(): void;
 }
-
 export function PageCtr(props: IPageCtrProps) {
-  if (!props.max) {
-    return null;
-  }
-
+  const [draft, setDraft] = React.useState<number>();
+  const latest = React.useRef(props); latest.current = props;
   React.useEffect(() => {
-    function processEvent(event: KeyboardEvent) {
-      if (event.key === 'ArrowLeft') {
-        props.onPre();
-      } else if (event.key === 'ArrowRight') {
-        props.onNext();
-      }
-    }
-
-    window.addEventListener('keydown', processEvent);
-
-    return () => {
-      window.removeEventListener('keydown', processEvent)
+    const keydown = (event: KeyboardEvent) => {
+      if ((event.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable=true]') || document.querySelector('[role=dialog], [data-selection-open=true]')) return;
+      if (event.key === 'ArrowLeft') {event.preventDefault(); latest.current.onPre();}
+      if (event.key === 'ArrowRight') {event.preventDefault(); latest.current.onNext();}
     };
-  });
-
-  return (
-    <div className={css.pageCtr}>
-      <div className={css.pageCtrPre} onClick={props.onPre} />
-      <div className={css.pageCtrNext} onClick={props.onNext} />
-      <div className={css.pageCtrSlider}>
-        <Slider
-          style={{marginTop: 0}}
-          size='small'
-          color={props.color}
-          icon={<Icon type='clover' color={props.color} />}
-          showValue={false}
-          value={props.current}
-          min={props.start}
-          max={props.max}
-          //@todo throttle
-          onChange={val => props.onJump(val)}
-        />
-      </div>
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
+  }, []);
+  const percentage = Math.round(Math.max(0, Math.min(1, (draft ?? props.current) / (props.max || 1))) * 100);
+  const commit = (value: string) => {setDraft(undefined); if (Number(value) !== props.current) props.onJump(Number(value));};
+  return <div className={css.pageCtr}>
+    <div className={css.progressLabel}><span>阅读进度</span><output>{percentage}%</output></div>
+    <div className={css.progressInput}>
+      <IconButton icon='back' label='上一页' onClick={props.onPre} />
+      <input type='range' aria-label='阅读进度' min={props.start} max={props.max} step='1' value={draft ?? props.current}
+        disabled={!props.max} onChange={e => setDraft(Number(e.target.value))}
+        onPointerUp={e => commit(e.currentTarget.value)} onKeyUp={e => commit(e.currentTarget.value)}
+        onBlur={e => {if (draft !== undefined) commit(e.currentTarget.value);}} />
+      <IconButton icon='next' label='下一页' onClick={props.onNext} />
     </div>
-  )
+  </div>;
 }

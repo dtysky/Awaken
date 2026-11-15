@@ -1,198 +1,55 @@
-/**
- * @File   : books.module.scss.scss
- * @Author : dtysky (dtysky@outlook.com)
- * @Link   : dtysky.moe
- * @Date   : 2022/9/18 16:26:16
- */
-.books {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.menu {
-  position: absolute;
-  width: 90%;
-  height: 3rem;
-  left: 5%;
-  top: 1rem;
-  display: flex;
-  overflow-x: auto;
-  white-space: nowrap;
-  justify-content: start;
-  align-items: center;
-  font-size: 1.4rem;
-}
-
-.menuItem {
-  flex-shrink: 0;
-  margin: 0 0.3rem;
-  color: #444;
-  font-size: 1rem;
-  padding: 1rem 0.6rem;
-
-  >i {
-    font-size: 1rem;
-  }
-}
-
-.list {
-  position: absolute;
-  width: 90%;
-  left: 5%;
-  top: 8rem;
-  bottom: 0;
-  align-content: flex-start;
-  padding-bottom: 2rem;
-  overflow: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-}
-
-.book {
-  position: relative;
-  width: 25vw;
-  height: 36vw;
-  max-width: 15rem;
-  max-height: 20rem;
-  margin-top: 1rem;
-  margin-bottom: 6rem;
-  margin-right: 4vw;
-  cursor: pointer;
-  background-size: cover;
-  background-position: center;
-}
-
-.bookBg {
-  width: 100%;
-  height: 100%;
-}
-
-.bookActions {
-  font-size: 1rem !important;
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  padding: 4px;
-  font-weight: 800;
-  background-color: rgba(#fff, 0.4);
-  border-radius: 4px;
-  color: #111;
-
-  >i {
-    padding: 4px;
-  }
-}
-
-.bookInfo {
-  position: absolute;
-  width: 100%;
-  bottom: 1rem;
-  text-align: center;
-  color: white;
-}
-
-.bookName {
-  font-size: 1.2em;
-}
-
-.bookAuthor {
-  font-size: 1rem;
-  margin-top: 0.2rem;
-}
-
-.about {
-  text-align: center;
-}
-
-.aboutLogo {
-  display: block;
-  width: 60%;
-  min-width: 240px;
-  margin: auto;
-}
-
-.aboutSlogan {
-  margin-top: 2rem;
-  line-height: 1.4rem;
-}
-
-.aboutLinks {
-  margin-top: 1rem;
-
-  >a {
-    color: #6c9;
-    margin: 0.6rem;
-    text-decoration: none;
-  }
-}
-
-.aboutCopyright {
-  margin-top: 1rem;
-  line-height: 1.4rem;
-
-  >a {
-    color: #6c9;
-  }
-}
-
-.bookshelfButton {
-  width: 100%;
-  height: 2.5rem;
-  background-color: transparent;
-  border: none;
-  outline: none;
-  border-bottom: #111 solid 1px;
-  font-size: 1rem;
-  color: #444;
-  display: block;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-  padding-left: 1rem;
-  padding-right: 1rem;
-}
-
-.bookshelfButton:hover {
-  color: #6cd4a4;
-}
-
-.bookshelfButtonActive {
-  color: #6cd4a4;
-}
-.downloadStatus {
-  position: absolute;
-  top: 100%;
-  width: 100%;
-  padding-top: 0.4rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
-  color: #555;
-  font-size: 0.75rem;
-  cursor: default;
-  button { border: 1px solid #599e7a; color: #286b4a; background: #fff; border-radius: 4px; cursor: pointer; padding: 0.25rem 0.4rem; }
-  button:disabled { cursor: wait; opacity: 0.6; }
-}
-.downloadError { color: #a32b2b; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.bookShelfAction { width: 100%; padding-top: 0.15rem; }
-.shelfBar {
-  position: absolute; top: 4.7rem; left: 5%; width: 90%; color: #3b4b42;
-  display: flex; flex-direction: column; gap: 0.4rem;
-}
-.shelfHeading {
-  display: flex; align-items: baseline; gap: 0.6rem;
-  strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }
-  > span { flex: none; color: #78837d; font-size: 0.8rem; }
-}
-.shelfFeedback {
-  display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: #286b4a;
-  > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  button { flex: none; border: 0; border-bottom: 1px solid currentColor; background: none; color: inherit; cursor: pointer; padding: 0; }
-}
+.books { height: 100%; display: flex; flex-direction: column; background: #fdfdfb; color: #29332d; }
+.header { flex: none; z-index: 20; background: #fdfdfb; }
+.appBar { height: 60px; padding: 0 12px 0 16px; display: flex; align-items: center; justify-content: space-between; position: relative; border-bottom: 1px solid #ecefea; }
+.brand { display: block; width: 96px; height: auto; mix-blend-mode: multiply; flex: none; }
+.headerActions { display: flex; align-items: center; gap: 0; }
+.moreButton { border: 0; background: none; color: inherit; width: 40px; height: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.verticalMore { transform: rotate(90deg); }
+.menuBackdrop { position: fixed; inset: 0; z-index: 25; border: 0; background: transparent; cursor: default; }
+.moreMenu { position: absolute; right: 16px; top: 52px; z-index: 26; width: 180px; padding: 6px; background: #fff; border: 1px solid #e7ebe7; border-radius: 12px; box-shadow: 0 10px 40px #16261b21; }
+.moreMenu button, .bookMenu button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; border: 0; background: none; color: inherit; padding: 10px 12px; font: inherit; font-size: 15px; text-align: left; cursor: pointer; border-radius: 6px; }
+.moreMenu button:hover, .bookMenu button:hover { background: #f1f6f1; }
+.shelfBar { min-height: 48px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #f0f1ed; }
+.shelfSwitch { min-height: 44px; min-width: 0; max-width: calc(100% - 108px); display: flex; gap: 8px; align-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; font-size: 16px; }
+.shelfSwitch strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.shelfSwitch svg { flex: none; }
+.shelfCount { font-size: 12px; color: #7f867e; white-space: nowrap; }
+.addBook { margin-left: auto; }
+.list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 32px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; align-content: start; }
+.book { min-width: 0; }
+.cover { position: relative; aspect-ratio: 2 / 3; border-radius: 4px; box-shadow: 0 2px 7px #17221a0c; }
+.bookBg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 4px; background-size: cover; background-position: center; padding: 12px; overflow: hidden; cursor: pointer; }
+.bookInfo { display: flex; flex-direction: column; height: 100%; justify-content: center; color: white; text-align: center; overflow: hidden; }
+.bookName { font-size: 15px; line-height: 1.65; font-family: 'Songti SC', 'Noto Serif CJK SC', serif; overflow-wrap: anywhere; max-height: 80%; overflow: hidden; }
+.bookAuthor { font-size: 10px; margin-top: 12px; opacity: .8; }
+.downloaded { position: absolute; bottom: 8px; right: 8px; width: 23px; height: 23px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; background: #66976c; border: 1.5px solid #ffffffd9; box-sizing: border-box; pointer-events: none; }
+.downloadButton { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #314939; cursor: pointer; }
+.downloadButton > span { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #fffffff2; box-shadow: 0 1px 5px #0002; box-sizing: border-box; }
+.downloadButton:disabled { cursor: progress; }
+.downloadFailed { color: #b23e32; }
+.downloadSpinner { border: 2px solid #c7dcc8; position: relative; }
+.downloadSpinner:after { content: ''; position: absolute; inset: -2px; border: 2px solid transparent; border-top-color: #56825b; border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.bookCaption { display: flex; align-items: center; min-width: 0; min-height: 36px; margin-top: 2px; }
+.bookCaption > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.5; }
+.bookCaption > button { width: 32px; height: 40px; margin-right: -6px; }
+.bookCaption svg { width: 18px; }
+.downloadError { color: #a93830; font-size: 11px; line-height: 1.4; margin: 0; overflow-wrap: anywhere; }
+.bookMenu .danger { color: #ac4039; border-top: 1px solid #eee; border-radius: 0; }
+.shelfChoices button { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 50px; padding: 10px 4px; border: 0; border-bottom: 1px solid #edf0eb; color: inherit; text-align: left; background: none; }
+.shelfChoices button > span { flex: 1; overflow-wrap: anywhere; }
+.shelfChoices small { color: #8c938c; white-space: nowrap; }
+.shelfChoices .bookshelfButtonActive { color: #4d8056; }
+.shelfFeedback { flex: none; padding: 4px 16px; min-height: 36px; display: flex; align-items: center; gap: 10px; background: #edf5ed; color: #47714d; font-size: 12px; }
+.shelfFeedback > span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shelfFeedback > button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; flex: none; }
+.shelfFeedback > button:last-child { width: 32px; height: 32px; }
+.about { text-align: center; font-size: 14px; line-height: 1.7; }
+.aboutLogo { width: 180px; max-width: 90%; display: block; margin: 10px auto 24px; }
+.aboutSlogan { margin: 20px 0; }
+.aboutLinks, .aboutCopyright { margin-top: 20px; }
+.aboutLinks a, .aboutCopyright a { color: #54815b; text-decoration: none; margin: 0 8px; }
+@media (min-width: 600px) { .list { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 24px; padding: 24px; } .brand { width: 108px; } .bookCaption > span { font-size: 14px; } .appBar, .shelfBar { padding-left: 24px; padding-right: 24px; } }
 .shelfOverlay {
   position: fixed; inset: 0; z-index: 12000; background: rgba(26, 38, 31, 0.4);
   display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
@@ -253,3 +110,5 @@
   .shelfPicker { padding: 18px; }
   .shelfOption { gap: 6px; }
 }
+.bookCaption > button { position: relative; }
+.bookCaption > button::before { content: ''; position: absolute; inset: -2px -6px; }

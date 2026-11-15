@@ -186,35 +186,48 @@ if (!!jsb) {
 
       const url = config.url.replace(DAV_PREFIX, '');
       const binary = config.method.toUpperCase() === 'GET' && config.xhr.responseType === 'arraybuffer';
-
-      if (config.body && platform === 'ANDROID') {
-        const isBase64 = typeof config.body !== 'string';
-        const data: string = isBase64 ? atob(config.body as ArrayBuffer) : config.body;
-        jsb.setWebdavRequestBody(url, config.method, data, isBase64);
-      }
-
-      fetch(`${API_PREFIX}/webdav?url=${encodeURIComponent(url)}`, {
-        method: config.method,
-        body: config.body,
-        headers: config.headers
-      }).then(res => {
+      const timeout = binary || config.method.toUpperCase() === 'PUT' ? 120000 : 30000;
+      const controller = typeof AbortController === 'undefined' ? undefined : new AbortController();
+      let timedOut = false;
+      let timer: ReturnType<typeof setTimeout>;
+      // This bridge bypasses the original XHR, including its timeout. Cover the
+      // entire response body and reject even if the native fetch ignores abort.
+      const deadline = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          controller?.abort();
+          reject(new Error('WebDAV request timed out'));
+        }, timeout);
+      });
+      const request = Promise.resolve().then(async () => {
+        if (config.body && platform === 'ANDROID') {
+          const isBase64 = typeof config.body !== 'string';
+          const data: string = isBase64 ? atob(config.body as ArrayBuffer) : config.body;
+          jsb.setWebdavRequestBody(url, config.method, data, isBase64);
+        }
+        const res = await fetch(`${API_PREFIX}/webdav?url=${encodeURIComponent(url)}`, {
+          method: config.method,
+          body: config.body,
+          headers: config.headers,
+          signal: controller?.signal
+        });
         const errorMessage = res.headers.get('X-Error-Message');
         if (errorMessage && res.ok) {
           throw new Error(`${errorMessage}: webdav(${url})`);
         }
 
-        return (binary ? res.arrayBuffer() : res.text()).then(data => {
-          handler.resolve({
-            config: config,
-            status: res.status,
-            statusText: webdavStatusText(res.status, data, res.statusText),
-            headers: Object.fromEntries(res.headers.entries()),
-            response: data
-          });
-        });
-      }).catch(() => {
-        handler.reject({config, type: 'error'});
+        const data = await (binary ? res.arrayBuffer() : res.text());
+        return {
+          config: config,
+          status: res.status,
+          statusText: webdavStatusText(res.status, data, res.statusText),
+          headers: Object.fromEntries(res.headers.entries()),
+          response: data
+        };
       });
+      Promise.race([request, deadline]).then(response => handler.resolve(response)).catch(() => {
+        handler.reject({config, type: timedOut ? 'timeout' : 'error'});
+      }).finally(() => clearTimeout(timer));
     }
   });
 }

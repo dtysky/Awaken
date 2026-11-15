@@ -21,6 +21,7 @@ export function usePrevious<T>(value: T) {
 const parser = new EpubCFI() as any;
 
 export interface IBookIndex {
+  href?: string;
   id: string | number;
   label: string;
   children: IBookIndex[];

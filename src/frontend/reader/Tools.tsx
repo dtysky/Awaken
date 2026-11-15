@@ -5,7 +5,7 @@
  * @Date   : 2022/9/16 23:09:30
  */
 import * as React from 'react';
-import {IconButton, Modal, TextArea} from 'hana-ui';
+import {Sheet} from '../ui';
 
 import css from '../styles/reader.module.scss';
 import {changeNote, checkNoteMark, ENoteAction, splitCFI} from './common';
@@ -107,6 +107,7 @@ export function Tools(props: IToolsProps) {
   return (
     <div
       className={css.tools}
+      data-selection-open={show ? 'true' : undefined}
       style={{display: show ? 'block' : 'none'}}
     >
         <div
@@ -119,41 +120,23 @@ export function Tools(props: IToolsProps) {
           className={css.toolsMenu}
           style={{left: x, top: y}}
         >
-          <IconButton
-            type='error'
-            onClick={() => {
-              updateNote(ENoteAction.Delete);
-              props.rendition.annotations.remove(note.cfi, 'highlight');
-              handleClose();
-            }}
-          />
-          <IconButton
-            type='copy'
-            onClick={() => navigator.clipboard.writeText(note.text + '\n\n' + (note.annotation || '')).catch(props.onError)}
-          />
-          <IconButton
-            type='edit'
-            onClick={() => setShowModal(true)}
-          />
+          <button type='button' onClick={() => setShowModal(true)}>写笔记</button>
+          <button type='button' onClick={() => navigator.clipboard.writeText(note.text + '\n\n' + (note.annotation || '')).catch(props.onError)}>复制</button>
+          <button type='button' onClick={() => {
+            updateNote(ENoteAction.Delete);
+            props.rendition.annotations.remove(note.cfi, 'highlight');
+            handleClose();
+          }}>取消标记</button>
+
         </div>
 
-        <Modal
-          show={showModal}
-          closeOnClickBg={false}
-          confirm={() => {
-            updateNote(ENoteAction.Update);
-            setShowModal(false);
-          }}
-          cancel={() => {
-            setAnnotation(note.annotation || '');
-            setShowModal(false);
-          }}
-        >
-          <TextArea
-            value={annotation}
-            onChange={e => setAnnotation((e.target as any).value)}
-          />
-        </Modal>
+        {showModal && <Sheet title='写笔记' onClose={() => {setAnnotation(note.annotation || ''); setShowModal(false);}}>
+          <blockquote className={css.noteQuote}>{note?.text}</blockquote>
+          <textarea className={css.noteInput} aria-label='笔记内容' value={annotation}
+            placeholder='记下此刻的想法…' onChange={e => setAnnotation(e.target.value)} />
+          <div className={css.noteSave}><button type='button' onClick={() => {updateNote(ENoteAction.Update); setShowModal(false);}}>保存</button></div>
+        </Sheet>}
+
     </div>
   )
 }

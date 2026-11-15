@@ -1,0 +1,32 @@
+.iconButton {
+  appearance: none; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border: 0; padding: 0; border-radius: 9px; background: transparent;
+  color: inherit; cursor: pointer; font: inherit; touch-action: manipulation;
+  &:hover { background: rgba(99, 133, 108, .09); }
+  &:disabled { opacity: .4; cursor: default; }
+}
+.overlay {
+  position: fixed; inset: 0; z-index: 12000; display: flex; align-items: center; justify-content: center;
+  padding: 24px; box-sizing: border-box; background: rgba(25, 32, 27, .3);
+}
+.sheet {
+  width: 460px; max-width: 100%; max-height: calc(100% - 24px); min-height: 0; display: flex; flex-direction: column;
+  box-sizing: border-box; color: #303a32; background: #fff; border-radius: 18px; box-shadow: 0 16px 60px #15251b26;
+  font-size: 15px; line-height: 1.5; outline: none; overflow: hidden;
+  button, input, textarea, select { font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .5; }
+  input, textarea { user-select: text; }
+}
+.handle { display: none; }
+.sheetHeader {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 8px 22px; flex: none;
+  h2 { margin: 0; font-size: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.sheetContent { padding: 4px 22px 22px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+@media (max-width: 600px) {
+  .overlay { align-items: flex-end; padding: 0; }
+  .sheet { width: 100%; max-height: 85%; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .handle { display: block; width: 36px; height: 4px; background: #d4d9d5; border-radius: 4px; margin: 10px auto 0; flex: none; }
+  .sheetHeader { padding-top: 6px; }
+}

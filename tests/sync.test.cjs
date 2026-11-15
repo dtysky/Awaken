@@ -72,6 +72,32 @@ test('shelf merge preserves remote-only books and uses the shelf timestamp', asy
   assert.equal(result[0].bookshelf.value, null);
   assert.equal(local.length, 2);
 });
+test('first sync reports the current book before each metadata request without download events', async () => {
+  const f = fixture();
+  const a = book('a'), b = book('b');
+  for (const item of [a, b]) {
+    f.seedRemote(item);
+    f.remote.set(`Awaken/${item.hash}/cover.png`, new ArrayBuffer(4));
+  }
+  f.remote.set('Awaken/books.json', JSON.stringify([a, b]));
+  f.dav._client = f.client;
+  const updates = [];
+  const get = f.client.getFileContents;
+  f.client.getFileContents = async (path, options) => {
+    const message = updates.at(-1);
+    if (path === 'Awaken/books.json') assert.match(message, /读取远端书目/);
+    else {
+      const index = path.includes(a.hash) ? 1 : 2;
+      assert.ok(message.startsWith(`[${index}/2]`));
+      assert.ok(message.includes(index === 1 ? a.name : b.name));
+      assert.match(message, path.endsWith('cover.png') ? /下载.*封面/ : /下载.*笔记和进度/);
+    }
+    return get(path, options);
+  };
+  await f.dav.syncBooks([], info => updates.push(info));
+  assert.equal(f.dav.syncState.phase, 'synced');
+  assert.equal(f.dav.syncState.bookCount, 2);
+});
 test('library updates retry conditional-write conflicts without dropping concurrent books', async () => {
   const f = fixture();
   const a = book('a'), b = book('b');

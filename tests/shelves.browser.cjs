@@ -65,7 +65,7 @@ const playwright = require(process.env.AWAKEN_PLAYWRIGHT_MODULE || 'playwright-c
       });
       await page.goto(`http://127.0.0.1:${server.address().port}`);
       const openPicker = async () => {
-        try { await page.getByRole('button', {name: '将《苏菲的世界》移入书架', exact: true}).click(); }
+        try { await page.getByRole('button', {name: '《苏菲的世界》的更多操作', exact: true}).click(); await page.getByRole('button', {name: '将《苏菲的世界》移入书架', exact: true}).click(); }
         catch (error) {console.error(await page.locator('body').innerText()); throw error;}
         await page.getByRole('dialog', {name: '移入书架'}).waitFor();
       };
@@ -93,9 +93,9 @@ const playwright = require(process.env.AWAKEN_PLAYWRIGHT_MODULE || 'playwright-c
       assert.equal(await page.evaluate(() => window.fixtureBook().bookshelf.value), '哲学与思考');
 
       await page.reload();
-      try { await page.getByText('书架', {exact: true}).click(); }
+      try { await page.getByRole('button', {name: '切换书架', exact: true}).click(); }
       catch (error) {console.error('After reload:', await page.locator('body').innerText(), errors); throw error;}
-      await page.getByRole('button', {name: '哲学与思考', exact: true}).click();
+      await page.getByRole('button', {name: /^哲学与思考/}).click();
       await openPicker();
       assert.equal(await search.inputValue(), '');
       await dialog.getByRole('button', {name: /^默认书架/}).click();
@@ -106,7 +106,7 @@ const playwright = require(process.env.AWAKEN_PLAYWRIGHT_MODULE || 'playwright-c
       await search.fill('不要创建');
       await search.press('Escape');
       await dialog.waitFor({state: 'hidden'});
-      assert.equal(await page.getByRole('button', {name: '将《苏菲的世界》移入书架'}).evaluate(button => document.activeElement === button), true);
+      assert.equal(await page.getByRole('button', {name: '《苏菲的世界》的更多操作'}).evaluate(button => document.activeElement === button), true);
       await openPicker();
       assert.equal(await search.inputValue(), '');
       await page.evaluate(() => {window.fixtureDiskFull = true;});

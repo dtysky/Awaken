@@ -132,13 +132,12 @@ export default function App() {
   }
 
   return <div className={css.app}>
-    {settings && <SyncStatus configured={!!settings.webDav.url} onRetry={() => {
-      if (currentBook) { setSyncRequest(value => value + 1); }
-      else { run('同步中…', () => sync(books, settings, retryAll.current || webdav.syncState?.allBooksPending)); }
-    }} />}
     <div className={css.content}>
       {error && <div className={css.initError}><p>{error}</p><button onClick={() => setAttempt(value => value + 1)}>重试</button></div>}
       {settings && !currentBook && <Books
+        syncStatus={<SyncStatus configured={!!settings.webDav.url} onRetry={() => {
+          run('同步中…', () => sync(books, settings, retryAll.current || webdav.syncState?.allBooksPending));
+        }} />}
         bookshelfList={[bookshelfList, setBookshelfList]}
         settings={settings} books={[books, setBooks]} downloaded={downloaded}
         onDownload={download}

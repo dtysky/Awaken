@@ -5,14 +5,18 @@
  * @Date   : 2022/9/16 23:12:38
  */
 import * as React from 'react';
-import { ButtonGroup, Button, Modal, Form, FormItem, Text, FormGroup, Sidebar, MenuItem, Icon } from 'hana-ui';
+import { Button, Modal, Form, FormItem, Text, FormGroup } from 'hana-ui';
 
 import bk from '../../backend';
 import { ISystemSettings } from '../../interfaces';
 import { selectBook, selectFolder } from '../utils';
 import css from '../styles/books.module.scss';
+import {Icon, IconButton, Sheet} from '../ui';
+import {IBook} from '../../interfaces/protocols';
 
 interface IMenuProps {
+  books: IBook[];
+  syncStatus: React.ReactNode;
   bookshelfListState: [string[], React.Dispatch<React.SetStateAction<string[]>>];
   selectedBookshelfState: [string, React.Dispatch<React.SetStateAction<string>>];
   settings: ISystemSettings;
@@ -24,6 +28,16 @@ interface IMenuProps {
 
 export function Menu(props: IMenuProps) {
   const [settings, setSettings] = React.useState<ISystemSettings>();
+  const [showMore, setShowMore] = React.useState(false);
+  const moreRef = React.useRef<HTMLDivElement>();
+  const moreButton = React.useRef<HTMLButtonElement>();
+  React.useEffect(() => {
+    if (!showMore) return undefined;
+    moreRef.current?.querySelector('button')?.focus();
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') {setShowMore(false); moreButton.current?.focus();} };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [showMore]);
   const [showConfig, setShowConfig] = React.useState<boolean>(false);
   const [showConfirm, setShowConfirm] = React.useState<boolean>(false);
   const [confirmText, setConfirmText] = React.useState<string[]>([]);
@@ -37,69 +51,48 @@ export function Menu(props: IMenuProps) {
 
   return (
     <>
-      <ButtonGroup className={css.menu}>
-        <Button
-          className={css.menuItem}
-          icon={'flower'}
-          onClick={() => {
-            setSettings({
-              folder: props.settings.folder,
-              webDav: Object.assign({}, props.settings.webDav),
-              read: Object.assign({}, props.settings.read)
-            });
-            setShowConfig(true);
-          }}
-        >
-          设定
-        </Button>
-        <Button
-          className={css.menuItem}
-          icon={'reuse'}
-          iconStyle={{ fontSize: '0.9rem' }}
-          onClick={props.onSync}
-        >
-          同步
-        </Button>
-        <Button
-          className={css.menuItem}
-          icon={'offline'}
-          onClick={props.onSyncAll}
-        >
-          同步全部
-        </Button>
-        {
-          bk.supportAddDeleteBook && (
-            <Button
-              className={css.menuItem}
-              icon={'plus'}
-              onClick={() => {
-                selectBook().then(files => {
-                  files.length && props.onAddBooks(files)
-                })
-              }}
-            >
-              添加
-            </Button>
-          )
-        }
-        <Button
-          className={css.menuItem}
-          icon={'clover'}
-          onClick={() => setShowAbout(true)}
-        >
-          关于
-        </Button>
-        <Button
-          className={css.menuItem}
-          icon={'menu'}
-          onClick={() => setShowBookshelf(n => !n)}
-        >
-          书架
-        </Button>
-      </ButtonGroup>
+      <header className={css.header}>
+        <div className={css.appBar}>
+          <img className={css.brand} src={require('../assets/logo.png')} alt='Awaken · 认知建构自由' />
+          <div className={css.headerActions}>
+            {props.syncStatus}
+            <IconButton icon='refresh' label='同步书目' onClick={props.onSync} />
+            <button type='button' ref={moreButton} className={css.moreButton} aria-label='更多选项'
+              aria-expanded={showMore} aria-haspopup='menu' onClick={() => setShowMore(value => !value)}>
+              <Icon name='more' className={css.verticalMore} />
+            </button>
+          </div>
+          {showMore && <>
+            <button className={css.menuBackdrop} tabIndex={-1} aria-label='关闭更多选项' onClick={() => setShowMore(false)} />
+            <div ref={moreRef} role='menu' aria-label='更多选项' className={css.moreMenu} onKeyDown={event => {
+              if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const buttons = Array.from(moreRef.current.querySelectorAll('button'));
+              const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+              buttons[event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
+                (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus();
+            }}>
+              <button role='menuitem' onClick={() => {setShowMore(false); props.onSyncAll();}}><Icon name='download' />同步全部</button>
+              <button role='menuitem' onClick={() => {
+                setShowMore(false);
+                setSettings({...props.settings, webDav: {...props.settings.webDav}, read: {...props.settings.read}});
+                setShowConfig(true);
+              }}><Icon name='settings' />设置</button>
+              <button role='menuitem' onClick={() => {setShowMore(false); setShowAbout(true);}}><Icon name='info' />关于</button>
+            </div>
+          </>}
+        </div>
+        <div className={css.shelfBar}>
+          <button className={css.shelfSwitch} type='button' aria-label='切换书架' aria-haspopup='dialog'
+            onClick={() => setShowBookshelf(true)}><strong>{selectedBookshelf || '默认书架'}</strong><Icon name='down' size={18} /></button>
+          <span className={css.shelfCount}>{props.books.filter(book => !book.removed && (book.bookshelf?.value || null) === selectedBookshelf).length} 本</span>
+          {bk.supportAddDeleteBook && <IconButton icon='plus' label='添加书籍' className={css.addBook}
+            onClick={() => {selectBook().then(files => {if (files.length) props.onAddBooks(files);}).catch(error => bk.worker.showMessage(error.message || String(error), 'error'));}} />}
+        </div>
+      </header>
 
       <Modal
-        title={'设定'}
+        title={'设置'}
         show={showConfig}
         closeOnClickBg={false}
         confirm={() => {
@@ -125,7 +118,6 @@ export function Menu(props: IMenuProps) {
           }
         }}
         cancel={() => setShowConfig(false)}
-        style={{ with: '60%' }}
       >
         {
           settings && (
@@ -241,33 +233,19 @@ export function Menu(props: IMenuProps) {
           </div>
         </div>
       </Modal>
-      <Sidebar
-        open={showBookshelf}
-        style={{ width: '300px' }}
-      >
-        <button
-          className={`${css.bookshelfButton} ${selectedBookshelf ? '' : css.bookshelfButtonActive}`}
-          onClick={() => {setSelectedBookshelf(null); setShowBookshelf(false);}}
-        >默认书架</button>
-        {bookshelfList.map(bookshelfName => (
-          <button
-            className={`${css.bookshelfButton} ${selectedBookshelf === bookshelfName ? css.bookshelfButtonActive : ''}`}
-            key={bookshelfName}
-            onClick={() => {setSelectedBookshelf(bookshelfName); setShowBookshelf(false);}}
-          >{bookshelfName}</button>
-        ))}
-        <button
-          className={css.bookshelfButton}
-          style={{ borderBottom: 'none' }}
-          onClick={() => {
-            setShowBookshelf(false);
-            setShowAddBookshelf(true);
-          }}
-        >
-          <Icon type='plus' style={{ marginRight: '0.5rem' }} />
-          添加书架
-        </button>
-      </Sidebar>
+      {showBookshelf && <Sheet title='书架' onClose={() => setShowBookshelf(false)}>
+        <div className={css.shelfChoices}>
+          {[null, ...bookshelfList].map(shelf => <button type='button' key={shelf || ''}
+            className={selectedBookshelf === shelf ? css.bookshelfButtonActive : ''}
+            onClick={() => {setSelectedBookshelf(shelf); setShowBookshelf(false);}}>
+            <span>{shelf || '默认书架'}</span>
+            <small>{props.books.filter(book => !book.removed && (book.bookshelf?.value || null) === shelf).length} 本</small>
+            {selectedBookshelf === shelf && <Icon name='check' size={18} />}
+          </button>)}
+          <button type='button' onClick={() => {setShowBookshelf(false); setShowAddBookshelf(true);}}><Icon name='plus' />新建书架</button>
+        </div>
+      </Sheet>}
+
       <Modal
         show={showAddBookshelf}
         confirm={() => {

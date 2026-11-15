@@ -35,6 +35,10 @@ export interface IViewerProps {
   onBookmarkInfo(info: IBookNote, withProgress: boolean): void;
   onChangeNotes(notes: IBookNote[]): void;
   onError(error: Error): void;
+  onTap?(): void;
+  onPageTap?(next: boolean): void;
+  onSelection?(): void;
+  onChapter?(href: string): void;
 }
 
 type TState = 'Init' | 'Loading' | 'Ready';
@@ -44,7 +48,7 @@ let withProgress: boolean = false;
 let idToHref: {[id: string]: string};
 function convertEPUBIndex(toc: ePub.NavItem, res: IBookIndex[]) {
   const sub: IBookIndex[] = [];
-  res.push({id: toc.id, label: toc.label, children: sub});
+  res.push({id: toc.id, label: toc.label, href: toc.href, children: sub});
   idToHref[toc.id] = toc.href;
   
   toc.subitems?.forEach(t => convertEPUBIndex(t, sub));
@@ -58,9 +62,11 @@ export function Viewer(props: IViewerProps) {
   const [state, setState] = React.useState<TState>('Init');
   const [content, setContent] = React.useState<ePub.Contents>();
   const [noteCFI, setNoteCFI] = React.useState<string>('');
+  const noteOpen = React.useRef(false);
   const [style, setStyle] = React.useState<string>();
 
   function updateProgress(location) {
+    latestProps.current.onChapter?.(location.start.href);
     const loc = rendition.book.locations.locationFromCfi(location.start.cfi) as unknown as number;
     latestProps.current.onBookmarkInfo({
       start: location.start.cfi,
@@ -153,13 +159,20 @@ export function Viewer(props: IViewerProps) {
       }).catch(props.onError);
 
       const selecting = new WeakSet<ePub.Contents>();
+      const gestures = new WeakMap<ePub.Contents, {x: number; y: number; time: number; moved: boolean}>();
+      let selectedAt = 0;
       const selectNote = (cfiRange: string, selectedContent: ePub.Contents) => {
         if (!selectedContent || selecting.has(selectedContent)) { return; }
+        selectedAt = Date.now();
+        noteOpen.current = true;
+        latestProps.current.onSelection?.();
         setContent(selectedContent);
         setNoteCFI(cfiRange);
       };
-      const beginSelection = (_event: Event, selectedContent: ePub.Contents) => {
+      const beginSelection = (event: any, selectedContent: ePub.Contents) => {
         selecting.add(selectedContent);
+        const point = event.touches?.[0] || event;
+        gestures.set(selectedContent, {x: point.clientX, y: point.clientY, time: Date.now(), moved: false});
       };
       const endSelection = (_event: Event, selectedContent: ePub.Contents) => {
         selecting.delete(selectedContent);
@@ -177,6 +190,38 @@ export function Viewer(props: IViewerProps) {
       rendition.on('touchstart', beginSelection);
       rendition.on('mouseup', endSelection);
       rendition.on('touchend', endSelection);
+      const moved = (event: any, selectedContent: ePub.Contents) => {
+        const start = gestures.get(selectedContent), point = event.touches?.[0] || event;
+        if (start && Math.hypot(point.clientX - start.x, point.clientY - start.y) > 10) start.moved = true;
+      };
+      rendition.on('mousemove', moved);
+      rendition.on('touchmove', moved);
+      rendition.on('keydown', (event: KeyboardEvent, selectedContent: ePub.Contents) => {
+        if (!latestProps.current.onPageTap || !['ArrowLeft', 'ArrowRight'].includes(event.key) ||
+          event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || noteOpen.current ||
+          selectedContent.window.getSelection()?.isCollapsed === false ||
+          (event.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable=true]')) return;
+        event.preventDefault();
+        latestProps.current.onPageTap(event.key === 'ArrowRight');
+      });
+      rendition.on('click', (event: MouseEvent, selectedContent: ePub.Contents) => {
+        if (!latestProps.current.onTap || !selectedContent) return;
+        const start = gestures.get(selectedContent);
+        const selection = selectedContent.window.getSelection();
+        if (noteOpen.current || Date.now() - selectedAt < 400 || (selection && !selection.isCollapsed) ||
+          start && (start.moved || Date.now() - start.time > 450) ||
+          (event.target as HTMLElement)?.closest?.('a, button, input, textarea, select')) return;
+        // Let the mark-click listener run first; clicking a saved highlight must
+        // open its tools without also toggling the reader chrome or turning.
+        setTimeout(() => {
+          if (noteOpen.current || Date.now() - selectedAt < 400) return;
+          const viewer = document.getElementById('epub-viewer').getBoundingClientRect();
+          const frame = (selectedContent.window.frameElement as HTMLElement).getBoundingClientRect();
+          const ratio = (event.clientX + frame.left - viewer.left) / viewer.width;
+          if (ratio < .22 || ratio > .78) latestProps.current.onPageTap?.(ratio > .78);
+          else latestProps.current.onTap?.();
+        }, 0);
+      });
       rendition.on('markClicked', (cfi: string, _data: any, selectedContent: ePub.Contents) => selectNote(cfi, selectedContent));
 
       rendition.on('rendered', (_section, view) => {
@@ -203,7 +248,7 @@ export function Viewer(props: IViewerProps) {
         content={content}
         cfi={noteCFI}
         onChangeNotes={props.onChangeNotes}
-        onClose={() => setNoteCFI('')}
+        onClose={() => {noteOpen.current = false; setNoteCFI('');}}
         onError={props.onError}
       />
     </>

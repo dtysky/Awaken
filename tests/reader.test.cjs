@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const renderer = require('react-test-renderer');
 const {load, clone, book, note, config} = require('./helpers.cjs');
-const component = name => {const fn = props => React.createElement(name, props, props.children); return fn;};
+const component = name => {const fn = props => React.createElement(name, props, props.children || props.syncStatus); return fn;};
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 test('reader background saves use loaded notes and the latest page after rerenders', async () => {
@@ -19,7 +19,7 @@ test('reader background saves use loaded notes and the latest page after rerende
       saveConfig: async (book, value) => {saved = clone(value);}
     }}, './Viewer': {Viewer, EJumpAction: {}}, './common': {buildStyleUrl: () => '', checkNoteMark: () => ({exist: false, index: 0})},
     './Menu': {Menu}, './Indexes': {Indexes: component('Indexes')}, './Notes': {Notes: component('Notes')},
-    './PageCtr': {PageCtr: component('PageCtr')}, '../styles/reader.module.scss': {default: {}}
+    '../ui': {Sheet: component('Sheet')}, './PageCtr': {PageCtr: component('PageCtr')}, '../styles/reader.module.scss': {default: {}}
   }, {document: {getElementById: () => ({})}}).default;
   let tree;
   await renderer.act(async () => {tree = renderer.create(React.createElement(Reader, {book: book(), syncRequest: 0, onClose() {}, onConnect: async () => {}})); await flush();});
@@ -76,7 +76,7 @@ test('selection tools save immediately, edit the same note, and delete with a to
   let added = 0, removed = 0, saved;
   const rendition = {book: {locations: {locationFromCfi: () => 20}}, annotations: {add() {added++;}, remove() {removed++;}}};
   const Tools = load('src/frontend/reader/Tools.tsx', {
-    react: React, 'hana-ui': {IconButton, Modal, TextArea}, './common': common,
+    react: React, '../ui': {Sheet: component('Sheet')}, './common': common,
     '../styles/reader.module.scss': {default: {tools: 'tools', toolsMenu: 'toolsMenu', toolsBg: 'toolsBg'}}
   }, {document: {getElementById: () => parent}}).Tools;
   const original = [note(10), note(30)];
@@ -95,12 +95,12 @@ test('selection tools save immediately, edit the same note, and delete with a to
   const position = tree.root.findByProps({className: 'toolsMenu'}).props.style;
   assert.ok(position.left >= 98 && position.left <= 802);
   assert.ok(position.top <= 632);
-  await renderer.act(async () => tree.root.findAllByType(IconButton).find(item => item.props.type === 'edit').props.onClick());
-  await renderer.act(async () => tree.root.findByType(TextArea).props.onChange({target: {value: 'A saved annotation'}}));
-  await renderer.act(async () => tree.root.findByType(Modal).props.confirm());
+  await renderer.act(async () => tree.root.findAllByType('button').find(item => item.children.includes('写笔记')).props.onClick());
+  await renderer.act(async () => tree.root.findByType('textarea').props.onChange({target: {value: 'A saved annotation'}}));
+  await renderer.act(async () => tree.root.findAllByType('button').find(item => item.children.includes('保存')).props.onClick());
   assert.equal(saved[1].annotation, 'A saved annotation');
   assert.equal(added, 1);
-  await renderer.act(async () => tree.root.findAllByType(IconButton).find(item => item.props.type === 'error').props.onClick());
+  await renderer.act(async () => tree.root.findAllByType('button').find(item => item.children.includes('取消标记')).props.onClick());
   assert.ok(saved[1].removed);
   assert.equal(removed, 1);
   assert.equal(tree.root.findByProps({className: 'tools'}).props.style.display, 'none');

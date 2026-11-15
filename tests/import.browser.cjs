@@ -35,7 +35,7 @@ async function epub(title, repack = false) {
   let browser, deadline;
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    browser = await playwright.webkit.launch({headless: true});
+    browser = process.env.AWAKEN_CHROMIUM_PATH ? await playwright.chromium.launch({headless: true, executablePath: process.env.AWAKEN_CHROMIUM_PATH}) : await playwright.webkit.launch({headless: true});
     deadline = setTimeout(() => {console.error('Import browser test exceeded 60 seconds'); browser.close();}, 60000);
     for (const width of [900, 390]) {
       const page = await browser.newPage({viewport: {width, height: 740}});
@@ -97,7 +97,7 @@ async function epub(title, repack = false) {
       }, {original, repacked, fresh, originalHash});
       await page.goto(`http://127.0.0.1:${server.address().port}`);
       const originalConfig = await page.evaluate(hash => window.fixtureFiles[`/library/${hash}/config.json`], originalHash);
-      await page.getByText('添加', {exact: true}).click();
+      await page.getByRole('button', {name: '添加书籍', exact: true}).click();
       const report = page.locator('.hana-modal-main').filter({hasText: '导入结果'});
       await report.getByText('已导入 1 本，跳过 1 本完全相同的文件。').waitFor();
       assert.equal(await report.getByRole('checkbox').isChecked(), false);
@@ -105,7 +105,7 @@ async function epub(title, repack = false) {
       await page.screenshot({path: path.join(os.tmpdir(), `awaken-import-${width}.png`), animations: 'disabled'});
       await report.getByRole('button', {name: '跳过重复项'}).click();
       await page.evaluate(() => {window.fixtureSelection = ['repacked.epub'];});
-      await page.getByText('添加', {exact: true}).click();
+      await page.getByRole('button', {name: '添加书籍', exact: true}).click();
       await report.getByRole('checkbox').check();
       await report.getByRole('button', {name: '导入选中的 1 本'}).click();
       await page.waitForFunction(() => JSON.parse(window.fixtureFiles['/library/books.json']).length === 4);
@@ -123,6 +123,7 @@ async function epub(title, repack = false) {
       await page.locator('.hana-modal-main').filter({hasText: '连接服务器并同步？'}).getByText('确认', {exact: true}).click();
       await page.locator('.hana-loading-wrap').waitFor({state: 'hidden'});
       const picker = page.getByRole('dialog', {name: '移入书架'});
+      await page.getByRole('button', {name: '《书架测试》的更多操作'}).click();
       await page.getByRole('button', {name: '将《书架测试》移入书架'}).click();
       await picker.getByRole('button', {name: /^文学 /}).click();
       await picker.waitFor({state: 'hidden'});
@@ -130,12 +131,14 @@ async function epub(title, repack = false) {
       await page.getByRole('button', {name: '查看书架'}).click();
       assert.ok(await page.evaluate(() => window.fixtureRequests.filter(r => r.method === 'PUT').length >= 2));
       await page.evaluate(() => {window.fixturePutFails = true;});
+      await page.getByRole('button', {name: '《书架测试》的更多操作'}).click();
       await page.getByRole('button', {name: '将《书架测试》移入书架'}).click();
       await picker.getByRole('button', {name: /^默认书架/}).click();
       await picker.waitFor({state: 'hidden'});
       await page.locator('.hana-loading-wrap').waitFor({state: 'hidden'});
-      await page.getByRole('button', {name: '重试同步'}).waitFor();
+      await page.getByRole('button', {name: /^同步状态：同步失败/}).waitFor();
       await page.getByRole('button', {name: '查看书架'}).click();
+      await page.getByRole('button', {name: '《书架测试》的更多操作'}).click();
       await page.getByRole('button', {name: '将《书架测试》移入书架'}).click();
       await picker.getByRole('button', {name: '取消', exact: true}).click();
       assert.deepEqual(errors, []);

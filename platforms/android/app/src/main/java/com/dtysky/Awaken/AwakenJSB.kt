@@ -15,14 +15,21 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
-val client = okhttp3.OkHttpClient()
+val client = okhttp3.OkHttpClient.Builder()
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(30, TimeUnit.SECONDS)
+    .writeTimeout(120, TimeUnit.SECONDS)
+    .callTimeout(120, TimeUnit.SECONDS)
+    .build()
 
 class AwakenJSB {
     private val mContext: MainActivity
     private val mAlertDialog: AlertDialog.Builder
     private val mBaseDir: Path
-    private var mWebdavRequestCache: HashMap<String, Pair<String, Boolean>> = hashMapOf()
+    private val mWebdavRequestCache = ConcurrentHashMap<String, Pair<String, Boolean>>()
 
     constructor(context: MainActivity) {
         mContext = context
@@ -51,7 +58,7 @@ class AwakenJSB {
 
         checkBase(base)
         val root = mBaseDir.resolve(base).toFile().canonicalFile
-        val file = File(root, filePath).canonicalFile
+        val file = File(root, bookStoragePath(filePath, base)).canonicalFile
         if (file != root && !file.path.startsWith(root.path + File.separator)) {
             throw Exception("Path must remain inside its base directory")
         }
@@ -287,7 +294,9 @@ class AwakenJSB {
         val res: JSONArray = JSONArray()
         val root = mBaseDir.resolve(base).resolve(path).toString() + "/"
 
-        getFile(path, base).listFiles().forEach {
+        val files = getFile(path, base).listFiles()
+            ?: throw Exception("readDir failed: ${base}/${path}")
+        files.forEach {
             val pair: JSONObject = JSONObject()
             pair.put("path", it.path.replace(root, ""))
             pair.put("isDir", it.isDirectory)
@@ -303,7 +312,7 @@ class AwakenJSB {
 
     private fun webdav(url: String, method: String, headers: Map<String, String>): okhttp3.Response {
         val request = okhttp3.Request.Builder().url(url)
-        val cache = mWebdavRequestCache[method+url]
+        val cache = mWebdavRequestCache.remove(method+url)
 
         if (cache == null) {
             request.method(method, null)
@@ -314,7 +323,6 @@ class AwakenJSB {
                 request.method(method, cache.first.toRequestBody())
             }
 
-            mWebdavRequestCache.remove(method+url)
         }
 
         headers.forEach {

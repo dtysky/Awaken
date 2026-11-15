@@ -2,7 +2,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {transport} = require('./transport.cjs');
 
-for (const platform of ['desktop', 'ios']) {
+for (const platform of ['desktop', 'ios', 'android']) {
   test(`${platform} keeps PROPFIND XML as text and downloads exact binary bytes`, async () => {
     const xml = '<d:multistatus xmlns:d="DAV:"><d:response/></d:multistatus>';
     const bytes = Uint8Array.from([0, 128, 255, 80, 75]);
@@ -34,6 +34,53 @@ for (const platform of ['desktop', 'ios']) {
     if (platform === 'desktop') assert.equal(bridge.logs[0].error, response.statusText);
   });
 }
+
+test('Android prepares binary bodies without corrupting bytes and rejects native preparation errors', {timeout: 1000}, async () => {
+  const data = Uint8Array.from([0, 128, 255, 80, 75]).buffer;
+  let prepared;
+  const bridge = transport('android', async () => new Response('', {status: 201}), {
+    jsb: {setWebdavRequestBody(...args) {prepared = args;}}
+  });
+  await bridge.request({url: 'https://example.invalid/book.epub', method: 'PUT', data});
+  assert.equal(prepared[3], true);
+  assert.deepEqual(Buffer.from(prepared[2], 'base64'), Buffer.from(data));
+  const broken = transport('android', async () => {throw new Error('Must not fetch');}, {
+    jsb: {setWebdavRequestBody() {throw new Error('Native bridge failure');}}
+  });
+  await assert.rejects(broken.request({url: 'https://example.invalid/books.json', method: 'PUT', data: '{}'}),
+    error => error.type === 'error');
+});
+
+for (const stage of ['headers', 'body']) {
+  test(`Android settles a stalled response at ${stage} even if native fetch ignores abort`, {timeout: 1000}, async () => {
+    let signal, finish;
+    const delays = [];
+    const bridge = transport('android', async (_url, options) => {
+      signal = options.signal;
+      const pending = new Promise(resolve => {finish = resolve;});
+      return stage === 'headers' ? pending : {ok: true, status: 200, headers: new Headers(), text: () => pending};
+    }, {globals: {setTimeout(fn, delay) {delays.push(delay); return setTimeout(fn, 10);}}});
+    await assert.rejects(bridge.request({url: 'https://example.invalid/books.json', method: 'GET'}),
+      error => error.type === 'timeout');
+    assert.deepEqual(delays, [30000]);
+    assert.equal(signal.aborted, true);
+    // A late native response must not cause an unhandled rejection.
+    finish(stage === 'headers' ? new Response('[]') : '[]');
+    await new Promise(resolve => setImmediate(resolve));
+  });
+}
+
+test('Android clears completed request deadlines and gives binary downloads a longer timeout', async () => {
+  const timers = new Set(), delays = [];
+  const bridge = transport('android', async () => new Response(new Uint8Array([80, 75])), {globals: {
+    setTimeout(fn, delay) {delays.push(delay); const timer = setTimeout(fn, delay); timers.add(timer); return timer;},
+    clearTimeout(timer) {timers.delete(timer); clearTimeout(timer);}
+  }});
+  await bridge.request({url: 'https://example.invalid/book.epub', method: 'GET', responseType: 'arraybuffer'});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(delays, [120000]);
+  assert.equal(timers.size, 0);
+});
 
 test('desktop logs only request diagnostics and strips URL credentials and query tokens', async () => {
   const bridge = transport('desktop', async () => new Response('', {status: 201}));

@@ -5,7 +5,7 @@
  * @Date   : 2022/9/16 23:11:48
  */
 import * as React from 'react';
-import {Sidebar, Loading, Modal} from 'hana-ui';
+import {Loading, Modal} from 'hana-ui';
 
 import bk from '../../backend';
 import webdav from '../webdav';
@@ -18,6 +18,7 @@ import {Notes} from './Notes';
 import {PageCtr} from './PageCtr';
 
 import css from '../styles/reader.module.scss';
+import {Sheet} from '../ui';
 import {IReadSettings} from '../../interfaces';
 
 export interface IReaderProps {
@@ -30,6 +31,7 @@ export interface IReaderProps {
 type TState = 'Init' | 'Loading' | 'Parser' | 'Ready';
 
 export default function Reader(props: IReaderProps) {
+  const [controls, setControls] = React.useState(false);
   const [state, setState] = React.useState<TState>('Init');
   const [readSettings, setReadSettings] = React.useState<IReadSettings>();
   const [bookStyle, setBookStyle] = React.useState<string>();
@@ -120,7 +122,7 @@ export default function Reader(props: IReaderProps) {
   return (
     <div
       className={css.reader}
-      style={{background: readSettings?.background}}
+      style={{background: readSettings?.background, color: readSettings?.color, '--reader-paper': readSettings?.background, '--reader-ink': readSettings?.color} as React.CSSProperties}
       onBlur={() => { saveConfig().catch(error => setError(`保存失败：${error.message || error}`)); }}
     >
       {error && <div className={css.readerError} role='alert'>
@@ -129,11 +131,14 @@ export default function Reader(props: IReaderProps) {
       {
         state === 'Ready' && (
           <>
-            <div
-              className={css.top}
-              style={{color: readSettings?.color}}
-            >
+            <div className={css.runningTitle} title={props.book.name}>{props.book.name}</div>
+            <div className={`${css.chrome} ${controls ? css.chromeVisible : ''}`} aria-hidden={!controls} {...(!controls ? {inert: ''} : {})}>
               <Menu
+                visible={true}
+                title={props.book.name}
+                progress={range && <PageCtr color={readSettings.highlight} start={range.start} max={range.max} current={progress}
+                  onPre={() => jump.current?.(EJumpAction.Pre)} onNext={() => jump.current?.(EJumpAction.Next)}
+                  onJump={p => {updateConfig({ts: Date.now(), progress: p, lastProgress: p}); jump.current?.(EJumpAction.Page, p);}} />}
                 readSettings={readSettings}
                 bookmarkStatus={bookmarkStatus}
                 onUpdateSettings={async rSettings => {
@@ -163,44 +168,24 @@ export default function Reader(props: IReaderProps) {
                 }}
               />
             </div>
-            <div className={css.bottom}>
-              <div>
-                {(showIndexes || showNotes) && (
-                  <div
-                    className={`${css.indexesBg}`}
-                    onClick={() => {
-                      setShowIndexes(false);
-                      setShowNotes(false);
-                    }}
-                  />
-                )}
-                <Sidebar
-                  className={`${css.notes} ${showIndexes ? css.notesIndexes : css.notesNotes}`}
-                  open={showIndexes || showNotes}
-                >
-                  {
-                    showIndexes ? (
-                      <Indexes
-                        indexes={indexes}
-                        current={currentIndex}
-                        onSelect={index => {
-                          jump.current?.(EJumpAction.Index, index);
-                          setCurrentIndex(index);
-                        }}
-                      />
-                    ) : showNotes ? (
-                      <Notes
-                        bookmarks={bookmarks}
-                        notes={notes}
-                        pagesLen={pagesLen}
-                        onChangeNotes={next => updateConfig({notes: [...next]})}
-                        onJump={note => jump.current?.(EJumpAction.CFI, note.start)}
-                      />    
-                    ) : null
-                  }
-                </Sidebar>
-              </div>
+            {(showIndexes || showNotes) && <Sheet title={showIndexes ? '目录' : '笔记与书签'} onClose={() => {setShowIndexes(false); setShowNotes(false);}}>
+              {showIndexes ? <Indexes indexes={indexes} current={currentIndex} onSelect={index => {
+                jump.current?.(EJumpAction.Index, index); setCurrentIndex(index); setShowIndexes(false); setControls(false);
+              }} /> : <Notes bookmarks={bookmarks} notes={notes} pagesLen={pagesLen}
+                onChangeNotes={next => updateConfig({notes: [...next]})}
+                onJump={note => {jump.current?.(EJumpAction.CFI, note.start); setShowNotes(false); setControls(false);}} />}
+            </Sheet>}
               <Viewer
+                onTap={() => setControls(value => !value)}
+                onPageTap={next => {setControls(false); jump.current?.(next ? EJumpAction.Next : EJumpAction.Pre);}}
+                onSelection={() => setControls(false)}
+                onChapter={href => {
+                  const visit = (items: IBookIndex[]): IBookIndex => {
+                    for (const item of items || []) {if (item.href?.split('#')[0] === href?.split('#')[0]) return item; const found = visit(item.children); if (found) return found;}
+                    return undefined;
+                  };
+                  const index = visit(indexes); if (index) setCurrentIndex(index);
+                }}
                 bookStyle={bookStyle}
                 content={content}
                 pages={pages}
@@ -239,23 +224,10 @@ export default function Reader(props: IReaderProps) {
                   updateConfig({notes: [...newNotes]});
                 }}
               />
-              {
-                range && (
-                  <PageCtr
-                    color={readSettings.highlight}
-                    start={range.start}
-                    max={range.max}
-                    current={progress}
-                    onPre={() => jump.current?.(EJumpAction.Pre)}
-                    onNext={() => jump.current?.(EJumpAction.Next)}
-                    onJump={p => {
-                      updateConfig({ts: Date.now(), progress: p, lastProgress: p});
-                      jump.current?.(EJumpAction.Page, p)
-                    }}
-                  />
-                )
-              }
-            </div>
+            <button type='button' className={css.readingFooter} aria-label='显示阅读工具' onClick={() => setControls(value => !value)}>
+              <span>{currentIndex?.label || props.book.name}</span><span>{Math.round(Math.max(0, Math.min(1, progress / (range?.max || 1))) * 100)}%</span>
+              <i><i style={{width: `${Math.max(0, Math.min(100, progress / (range?.max || 1) * 100))}%`}} /></i>
+            </button>
           </>
         )
       }

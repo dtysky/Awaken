@@ -4,7 +4,7 @@ const {DAV_PREFIX} = common;
 
 // Execute the production XHR bridge. The native boundary returns the same
 // serialized text / byte-array shapes as Tauri, using real HTTP in integration tests.
-function transport(platform = 'desktop', fetcher = fetch) {
+function transport(platform = 'desktop', fetcher = fetch, overrides = {}) {
   let hooks;
   const requests = [];
   const logs = [];
@@ -24,11 +24,15 @@ function transport(platform = 'desktop', fetcher = fetch) {
         }
       }
     };
-  } else {deps['./utils'] = {};}
+  } else {deps['./utils'] = load('src/backend/native/utils.ts');}
   load(`src/backend/${platform === 'desktop' ? 'desktop' : 'native'}/index.ts`, deps, {
     document: {addEventListener() {}},
-    window: {addEventListener() {}, ...(platform === 'desktop' ? {} : {Awaken: {getPlatform: () => 'IOS'}})},
-    fetch: (url, options) => fetcher(new URL(url).searchParams.get('url'), options)
+    window: {addEventListener() {}, ...(platform === 'desktop' ? {} : {Awaken: {
+      getPlatform: () => platform.toUpperCase(), setWebdavRequestBody() {}, ...overrides.jsb
+    }})},
+    fetch: (url, options) => fetcher(new URL(url).searchParams.get('url'), options),
+    AbortController,
+    ...overrides.globals
   });
   const request = options => new Promise((resolve, reject) => {
     const config = {url: options.url.startsWith(DAV_PREFIX) ? options.url : DAV_PREFIX + options.url,

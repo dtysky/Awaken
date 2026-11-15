@@ -68,11 +68,12 @@ createRoot(document.getElementById('container')).render(<Harness />);
   // actual CSS loaded as a separate stylesheet for the positioned tools menu.
   const sass = require('sass');
   await fs.writeFile(path.join(temporary, 'reader.css'), sass.compile(path.join(root, 'src/frontend/styles/reader.module.scss'), {logger: sass.Logger.silent}).css);
+  await fs.writeFile(path.join(temporary, 'ui.css'), sass.compile(path.join(root, 'src/frontend/styles/ui.module.scss'), {logger: sass.Logger.silent}).css);
   const theme = await fs.readFile(path.join(root, 'src/frontend/styles/awaken.hana-theme.scss'), 'utf8');
   await fs.writeFile(path.join(temporary, 'hana.css'), sass.compileString(theme + '\n@import "hana-style";', {loadPaths: [path.join(root, 'node_modules/hana-ui')], logger: sass.Logger.silent}).css);
   await fs.mkdir(path.join(temporary, 'dist/assets/fonts'), {recursive: true});
   await fs.copyFile(path.join(root, 'node_modules/hana-ui/dist/assets/fonts/hanafont.woff'), path.join(temporary, 'dist/assets/fonts/hanafont.woff'));
-  await fs.writeFile(path.join(temporary, 'index.html'), '<!doctype html><html><head><link rel="stylesheet" href="/hana.css"/><link rel="stylesheet" href="/reader.css"/><style>html,body,#container{margin:0;width:100%;height:100%;}#container{position:relative;}g.awaken-highlight{fill:orange!important;fill-opacity:0.5;}</style></head><body><div id="container"></div><script src="/bundle.js"></script></body></html>');
+  await fs.writeFile(path.join(temporary, 'index.html'), '<!doctype html><html><head><link rel="stylesheet" href="/hana.css"/><link rel="stylesheet" href="/reader.css"/><link rel="stylesheet" href="/ui.css"/><style>html,body,#container{margin:0;width:100%;height:100%;}#container{position:relative;}g.awaken-highlight{fill:orange!important;fill-opacity:0.5;}</style></head><body><div id="container"></div><script src="/bundle.js"></script></body></html>');
   let browser;
   let deadline;
   let escaped = false;
@@ -121,9 +122,9 @@ createRoot(document.getElementById('container')).render(<Harness />);
     console.log('PASS: selection after mouseup creates and saves a highlight and opens visible tools');
     await page.screenshot({path: path.join(temporary, 'selection.png')});
     console.log('Screenshot:', path.join(temporary, 'selection.png'));
-    await page.locator('.toolsMenu .icon-edit').click();
+    await page.getByRole('button', {name: '写笔记', exact: true}).click();
     await page.locator('textarea').fill('Saved WebKit annotation');
-    await page.getByText('确认', {exact: true}).click();
+    await page.getByRole('button', {name: '保存', exact: true}).click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('notes'))[0].annotation === 'Saved WebKit annotation');
     await page.locator('.toolsBg').click({position: {x: 800, y: 600}});
     await page.reload();
@@ -134,7 +135,7 @@ createRoot(document.getElementById('container')).render(<Harness />);
     // the SVG itself intentionally has pointer-events:none.
     const highlight = await page.locator('g.awaken-highlight rect').first().boundingBox();
     await page.mouse.click(highlight.x + highlight.width / 2, highlight.y + highlight.height / 2);
-    await page.locator('.toolsMenu .icon-error').click();
+    await page.getByRole('button', {name: '取消标记', exact: true}).click();
     await page.waitForFunction(() => window.testNotes[0].removed && !document.querySelector('g.awaken-highlight'));
     console.log('PASS: clicking an existing highlight opens tools and deletion persists');
     const drag = await page.evaluate(() => {

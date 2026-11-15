@@ -254,12 +254,15 @@ export class WebDAV {
     const revision = this._state.libraryPending;
     let merged: IBook[];
     for (let attempt = 0; attempt < 3; attempt++) {
+      onUpdate('读取远端书目…');
       const previous = await this._readRemote('books.json');
       if (previous.value === undefined) { throw new Error('远端 books.json 索引已丢失，请恢复后重试。'); }
       const remote = validateBooks(previous.value);
       const remoteTable = new Map(remote.map(book => [book.hash, book]));
       merged = mergeBooks(books, remote);
-      for (const book of merged) {
+      for (const [index, book] of merged.entries()) {
+        const update = (info: string) => onUpdate(`[${index + 1}/${merged.length}] ${info}`);
+        update(`${book.removed ? '处理已删除的书籍' : '同步书籍资料'}《${book.name}》…`);
         const remoteBook = remoteTable.get(book.hash);
         const epubPath = `${book.hash}/${book.name}.epub`;
         if (book.removed) {
@@ -276,7 +279,7 @@ export class WebDAV {
             const path = `${book.hash}/${filename}`;
             if (filename === 'config.json' && await this._client.exists(this._remotePath(path))) { continue; }
             if (await bk.worker.fs.exists(path, 'Books')) {
-              onUpdate(`上传《${book.name}》的 ${filename}...`);
+              update(`上传《${book.name}》的 ${filename}...`);
               if (filename === `${book.name}.epub` && !book.remoteFile) {
                 const safeName = safeRemoteEpubFile(book.name);
                 if (safeName !== filename) { book.remoteFile = safeName; }
@@ -286,10 +289,10 @@ export class WebDAV {
             }
           }
         }
-        await this._writeWithCheck(book, 'config.json', onUpdate);
+        await this._writeWithCheck(book, 'config.json', update);
         if (!(await bk.worker.fs.exists(`${book.hash}/cover.png`, 'Books')) &&
           await this._client.exists(this._remotePath(`${book.hash}/cover.png`))) {
-          await this._writeWithCheck(book, 'cover.png', onUpdate);
+          await this._writeWithCheck(book, 'cover.png', update);
         }
         await fillBookCover(book);
       }
@@ -326,6 +329,8 @@ export class WebDAV {
     if (await bk.worker.fs.exists(path, 'Books')) { return undefined; }
     if (!this.connected) { throw new Error('书籍未下载，请连接服务器后下载。'); }
     const source = filename === `${book.name}.epub` ? this._remoteEpubPath(book) : this._remotePath(path);
+    const part = filename === 'cover.png' ? '封面' : filename === 'config.json' ? '笔记和进度' : '书籍文件';
+    onUpdate?.(`下载《${book.name}》的${part}…`);
     const data = await this._client.getFileContents(source, {
       format: /json$/.test(filename) ? 'text' : 'binary',
       onDownloadProgress: ({loaded, total}) => onUpdate?.(`下载《${book.name}》${total ? ` ${Math.floor(loaded / total * 100)}%` : '...'}`)
